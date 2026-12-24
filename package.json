@@ -1,0 +1,35 @@
+{
+  "name": "recipes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server/local.ts --dev",
+    "build": "vue-tsc --noEmit && vite build",
+    "start": "node server/local.ts",
+    "test": "node --test tests/*.test.ts",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@lucide/vue": "^1.96.0",
+    "dompurify": "^3.5.2",
+    "fflate": "^0.8.4",
+    "hono": "^4.13.28",
+    "idb-keyval": "^6.3.0",
+    "jose": "^6.3.1",
+    "marked": "^18.4.4",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.5",
+    "vue-tsc": "^3.4.4",
+    "wrangler": "^4.177.0"
+  }
+}

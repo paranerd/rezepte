@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.data/
+.wrangler/
+generated_images/
+.env*
+.dev.vars*
+.git
