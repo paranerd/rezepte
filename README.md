@@ -1,10 +1,8 @@
 # Rezepte
 
-Rezepte is a self-hosted recipe book for families and small groups. Save a recipe on your laptop, adjust the serving size on your phone, and check off ingredients and steps as you cook. The interface is in German.
+Rezepte is a recipe book for families and small groups. Save a recipe on your laptop, adjust the serving size on your phone, and check off ingredients and steps as you cook.
 
 Everyone you grant access to can view, edit, share, and delete recipes in the same collection. Each person has their own favorites and preferences.
-
-[Set up Cloudflare Access and deploy](#deploy-from-github-to-cloudflare)
 
 ## Features
 
@@ -22,13 +20,11 @@ Everyone you grant access to can view, edit, share, and delete recipes in the sa
 | [Self-host with Docker](#self-host-with-docker)                       | A server and an authenticating reverse proxy               | SQLite and image files in a Docker volume |
 | [Try the local demo](#try-the-local-demo)                             | Node.js 24.12 or later and npm                             | A local demo directory                    |
 
-The Vue frontend and Hono API run on the same hostname. GitHub Pages alone cannot run the API.
-
 ## Deploy from GitHub to Cloudflare
 
 You only need GitHub and Cloudflare accounts. The wizard creates a repository in your account and publishes the app on `workers.dev`.
 
-### 1. Create a reusable Zero Trust policy
+### 1. Create a Zero Trust policy
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Zero Trust → Access controls → Policies** and select **Add a policy**.
 2. Name the policy `Family cookbook`, choose **Allow** as the action, and select a session duration.
@@ -37,26 +33,22 @@ You only need GitHub and Cloudflare accounts. The wizard creates a repository in
 
 **Avoid domain-wide rules.** Choosing **Emails ending in** with `@gmail.com` would let anyone with a verified Gmail address edit your cookbook.
 
-### 2. Deploy with the saved policy
+### 2. Deploy the app
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paranerd/rezepte)
 
-Open the wizard in the same Cloudflare account you used in step 1. Under **Set up your application**, choose these settings.
+Open the wizard in the same Cloudflare account you used in step 1. Under **Set up your application**, choose these settings:
 
 | Field | What to enter |
 | --- | --- |
 | **Git account** | Select your GitHub account. Check **Create private Git repository** if you want to keep your copy private. |
 | **Project name** | Keep `recipes` or choose a name for your Worker. |
 | **Select D1 database** | Create a database for this cookbook or select an existing one dedicated to it. |
+| Build command | Leave the default (`npm run build`) |
+| Deploy command | Leave the default (`npm run deploy`) |
+| Protect with Cloudflare Access | **Scope**: All traffic <br/> **Authentication policy**: Choose the one you created in step 1 |
 
-Leave the build and deploy commands at their defaults (`npm run build` and `npm run deploy`).
-
-Before clicking **Deploy**, apply the policy to the entire site.
-
-1. Scroll down and turn on **Protect with Cloudflare Access**.
-2. Under **Scope**, select **All traffic**. **Previews only** leaves the production site unprotected.
-3. Open **Authentication policy → Add policy** and select the existing **Family cookbook** policy from step 1.
-4. Click **Deploy** and wait for the build to finish.
+Click **Deploy** and wait for the build to finish.
 
 ### 3. Connect the Worker to Cloudflare Access
 
