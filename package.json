@@ -7,7 +7,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "start": "node server/local.ts",
     "test": "node --test tests/*.test.ts",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

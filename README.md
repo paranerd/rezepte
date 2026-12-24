@@ -4,7 +4,7 @@ Rezepte is a self-hosted recipe book for families and small groups. Save a recip
 
 Everyone you grant access to can view, edit, share, and delete recipes in the same collection. Each person has their own favorites and preferences.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paranerd/rezepte)
+[Set up Cloudflare Access and deploy](#deploy-from-github-to-cloudflare)
 
 ## Features
 
@@ -18,7 +18,7 @@ Everyone you grant access to can view, edit, share, and delete recipes in the sa
 
 | Setup                                                                 | What you need                                              | Where recipes and photos live             |
 | --------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- |
-| [Deploy from GitHub to Cloudflare](#deploy-from-github-to-cloudflare) | GitHub, a Cloudflare-managed domain, and Cloudflare Access | Cloudflare D1                             |
+| [Deploy from GitHub to Cloudflare](#deploy-from-github-to-cloudflare) | GitHub and Cloudflare accounts                            | Cloudflare D1                             |
 | [Self-host with Docker](#self-host-with-docker)                       | A server and an authenticating reverse proxy               | SQLite and image files in a Docker volume |
 | [Try the local demo](#try-the-local-demo)                             | Node.js 24.12 or later and npm                             | A local demo directory                    |
 
@@ -26,107 +26,48 @@ The Vue frontend and Hono API run on the same hostname. GitHub Pages alone canno
 
 ## Deploy from GitHub to Cloudflare
 
-You can complete the entire setup in a browser. Cloudflare Workers Builds checks out the repository, installs dependencies, builds the frontend, and deploys the Worker. You do not need a local clone, Node.js, or GitHub Actions.
+You only need GitHub and Cloudflare accounts. The wizard creates a repository in your account and publishes the app on `workers.dev`.
 
-### 1. Set up Cloudflare Access
+### 1. Create a reusable Zero Trust policy
 
-1. In [Cloudflare Zero Trust](https://one.dash.cloudflare.com/), create a **Self-hosted** Access application covering the entire hostname you plan to use, such as `recipes.example.com`. Add an **Allow** policy for the people who should have access.
-2. Copy the application's **Application Audience (AUD) Tag** and your organization's **team domain**. The Worker uses both to validate the Access token on private API requests.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Zero Trust → Access controls → Policies** and select **Add a policy**.
+2. Name the policy `Family cookbook`, choose **Allow** as the action, and select a session duration.
+3. Under **Include**, choose **Emails**. Enter your own full email address and one address for each person who should have access. For example, enter `alex@gmail.com` and `sam@gmail.com` separately.
+4. Select **Save**. You can edit this list later without redeploying the app.
 
-### 2. Deploy to Cloudflare
+**Avoid domain-wide rules.** Choosing **Emails ending in** with `@gmail.com` would let anyone with a verified Gmail address edit your cookbook.
 
-Use the [Deploy to Cloudflare](https://developers.cloudflare.com/workers/platform/deploy-buttons/) button on the public repository. If the badge is missing, append the public GitHub repository URL to `https://deploy.workers.cloudflare.com/?url=` and open the resulting URL in your browser.
+### 2. Deploy with the saved policy
 
-1. Connect your GitHub account and choose names for your repository copy and Worker.
-2. Let Cloudflare provision the D1 database for the `DB` binding. Cloudflare writes the database ID to your copy of `wrangler.jsonc`. The Worker creates its tables on the first API request.
-3. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`. If prompted for `TEAM_DOMAIN` and `AUD`, enter the values from step 1. Start the deployment.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paranerd/rezepte)
 
-### 3. Finish configuration in your copy
+Open the wizard in the same Cloudflare account you used in step 1. Under **Set up your application**, choose these settings.
 
-Open `wrangler.jsonc` in your new GitHub repository. The source template does not declare Access variables, so the setup page may skip them. Add any missing settings shown below using the GitHub web editor. Keep the generated Worker name and D1 binding intact.
+| Field | What to enter |
+| --- | --- |
+| **Git account** | Select your GitHub account. Check **Create private Git repository** if you want to keep your copy private. |
+| **Project name** | Keep `recipes` or choose a name for your Worker. |
+| **Select D1 database** | Create a database for this cookbook or select an existing one dedicated to it. |
 
-```json
-{
-  "workers_dev": false,
-  "preview_urls": false,
-  "routes": [{ "pattern": "recipes.example.com", "custom_domain": true }],
-  "vars": {
-    "TEAM_DOMAIN": "https://your-team.cloudflareaccess.com",
-    "AUD": "YOUR_APPLICATION_AUD"
-  }
-}
-```
+Leave the build and deploy commands at their defaults (`npm run build` and `npm run deploy`).
 
-Merge these fields into the top-level object. Use the hostname protected in step 1, the team domain with `https://` and no trailing slash, and the application's AUD tag. Commit to the production branch to trigger a redeployment. Disable preview builds in the Worker’s build settings. Once the deployment finishes, [verify access](#verify-access).
+Before clicking **Deploy**, apply the policy to the entire site.
 
-### Alternative: connect an existing GitHub repository
+1. Scroll down and turn on **Protect with Cloudflare Access**.
+2. Under **Scope**, select **All traffic**. **Previews only** leaves the production site unprotected.
+3. Open **Authentication policy → Add policy** and select the existing **Family cookbook** policy from step 1.
+4. Click **Deploy** and wait for the build to finish.
 
-If you want to deploy an existing repository without creating another copy, complete step 1, then create a D1 database in the [Cloudflare dashboard](https://dash.cloudflare.com/) and copy its ID.
+### 3. Connect the Worker to Cloudflare Access
 
-#### Configure the Worker on GitHub
+In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers & Pages → your Worker → Settings → Runtime variables and secrets**. Select **Production** and click **+ Add variable**. Add both values as **Text** and save your changes.
 
-Use your own repository or fork this one. Open [wrangler.jsonc](wrangler.jsonc) in the GitHub web editor and adapt it using the example below. Replace the hostname, database ID, team domain, and AUD tag. Include `https://` in the team domain and omit the trailing slash.
+| Name | Where to find the value |
+| --- | --- |
+| `TEAM_DOMAIN` | **Zero Trust → Settings → Team name and domain**. Enter the full URL, e.g. `https://your-team.cloudflareaccess.com`, with no trailing slash. |
+| `AUD` | **Zero Trust → Access controls → Applications**. Edit the application covering your production `workers.dev` hostname and copy the **Application Audience (AUD) Tag** from **Additional settings**. |
 
-```json
-{
-  "name": "recipes",
-  "main": "server/worker.ts",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": false,
-  "preview_urls": false,
-  "routes": [{ "pattern": "recipes.example.com", "custom_domain": true }],
-  "assets": {
-    "directory": "dist",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/share/*"]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "recipes",
-      "database_id": "YOUR_D1_DATABASE_ID"
-    }
-  ],
-  "vars": {
-    "TEAM_DOMAIN": "https://your-team.cloudflareaccess.com",
-    "AUD": "YOUR_APPLICATION_AUD"
-  }
-}
-```
-
-Commit the file to your production branch. Changes in a public repository are public. Keep credentials, API tokens, and private keys out of Git. The Worker reads `TEAM_DOMAIN` and `AUD` at runtime, so setting them only as build variables will not work.
-
-#### Connect GitHub and deploy
-
-In the Cloudflare dashboard, go to **Workers & Pages → Create application → GitHub**. Authorize access to the repository, select it, and configure the build.
-
-| Setting           | Value                                             |
-| ----------------- | ------------------------------------------------- |
-| Worker name       | `recipes` (must match `name` in `wrangler.jsonc`) |
-| Production branch | Your deployment branch, usually `main`            |
-| Root directory    | Repository root                                   |
-| Build command     | `npm run build`                                   |
-| Deploy command    | `npx wrangler deploy`                             |
-| Preview builds    | Disable for this private cookbook                 |
-
-Choose **Save and Deploy**, then open your custom domain and [verify access](#verify-access). Subsequent pushes to the production branch trigger a new build and deployment. To connect an existing Worker, open its **Settings → Builds → Connect** instead.
-
-The build command creates `dist/`. The deploy command publishes the Worker and those assets together. Using `npm run deploy` in the deploy field would build the frontend a second time.
-
-See Cloudflare's guides to [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), [build settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [D1](https://developers.cloudflare.com/d1/get-started/), [custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), and [Access tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/).
-
-### Optional manual deployment
-
-If you prefer to deploy from a local checkout, configure Access, D1, and the full Wrangler file as described above, then run these commands from the configured repository using Node.js 24.12 or later.
-
-```sh
-npm ci
-npx wrangler login
-npm run build
-npx wrangler deploy --dry-run
-```
-
-Review the bindings in the dry run. When ready, run `npm run deploy` to build and publish.
+Open your Worker's production URL and [verify access](#verify-access).
 
 ## Self-host with Docker
 
@@ -208,4 +149,5 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The demo starts with six sa
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm test`      | Test quantity scaling, API behavior, sharing, and file formats.                                                                                                 |
 | `npm run build` | Check TypeScript and build the frontend into `dist/`.                                                                                                           |
+| `npm run deploy` | Deploy the Worker and the existing `dist/` directory to Cloudflare. Run `npm run build` first when deploying locally. |
 | `npm start`     | Run the production Node.js server on port 3000 after a build. Proxy authentication is required. Set `DATA_DIR` to override the default `.data/live/` directory. |
